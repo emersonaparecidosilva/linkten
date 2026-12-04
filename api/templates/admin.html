@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin - Gerenciar Botões</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex items-center justify-center p-4">
+    <form method="POST" class="bg-slate-900 p-8 rounded-2xl border border-slate-800 w-full max-w-lg space-y-4 shadow-xl">
+        <div class="flex items-center justify-between">
+            <h2 class="text-2xl font-bold text-purple-400">Gerenciar Botões</h2>
+            <span id="status-msg" class="text-xs text-emerald-400"></span>
+        </div>
+
+        {% with messages = get_flashed_messages() %}
+            {% if messages %}
+                <div class="bg-red-500/20 border border-red-500 text-red-200 p-3 rounded text-sm">
+                    {{ messages[0] }}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        <div>
+            <label class="block text-sm text-slate-400 mb-1">Senha de Admin</label>
+            <input type="password" name="password" required class="w-full p-2.5 rounded bg-slate-800 border border-slate-700 focus:outline-none focus:border-purple-500">
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+            <div>
+                <label class="block text-sm text-slate-400 mb-1">Username (URL)</label>
+                <div class="flex gap-1.5">
+                    <input type="text" id="username-input" name="username" value="{{ user.username if user else '' }}" placeholder="ex: emerson" required class="w-full p-2.5 rounded bg-slate-800 border border-slate-700">
+                    <button type="button" onclick="loadProfile()" class="px-3 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded text-xs font-medium text-purple-300 transition" title="Carregar dados salvos">
+                        Carregar
+                    </button>
+                </div>
+            </div>
+            <div>
+                <label class="block text-sm text-slate-400 mb-1">Tema da Página</label>
+                <select id="theme-input" name="theme" class="w-full p-2.5 rounded bg-slate-800 border border-slate-700 text-sm">
+                    <option value="dark" {{ 'selected' if not user or user.get('theme', 'dark') == 'dark' else '' }}>Escuro (Dark)</option>
+                    <option value="light" {{ 'selected' if user and user.get('theme') == 'light' else '' }}>Claro (Light)</option>
+                </select>
+            </div>
+        </div>
+
+        <div>
+            <label class="block text-sm text-slate-400 mb-1">URL da Foto (Avatar)</label>
+            <input type="text" id="avatar-input" name="avatar_url" value="{{ user.avatar_url if user else '' }}" placeholder="https://..." class="w-full p-2.5 rounded bg-slate-800 border border-slate-700">
+        </div>
+
+        <div>
+            <label class="block text-sm text-slate-400 mb-1">Bio curta</label>
+            <input type="text" id="bio-input" name="bio" value="{{ user.bio if user else '' }}" placeholder="Infraestrutura | Data Science | Python" class="w-full p-2.5 rounded bg-slate-800 border border-slate-700">
+        </div>
+
+        <div id="links-container" class="space-y-3 pt-2">
+            <label class="block text-sm text-slate-400">Botões da Página</label>
+        </div>
+
+        <button type="button" onclick="addLinkField()" class="text-sm text-purple-400 hover:underline">+ Adicionar outro botão</button>
+
+        <button type="submit" class="w-full py-3 bg-purple-600 hover:bg-purple-500 rounded-xl font-semibold transition">
+            Salvar e Visualizar Página
+        </button>
+    </form>
+
+    <script>
+        const initialLinks = {{ (user.links if user and user.links else []) | tojson }};
+
+        function createCardHTML(item = { type: 'link', title: '', url: '', content: '' }) {
+            const isModal = item.type === 'modal';
+            const div = document.createElement('div');
+            div.className = 'p-3 bg-slate-800/60 border border-slate-700 rounded-xl space-y-2 relative';
+            div.innerHTML = `
+                <div class="flex gap-2">
+                    <select name="type[]" onchange="toggleFields(this)" class="p-2 rounded bg-slate-800 border border-slate-600 text-sm">
+                        <option value="link" ${!isModal ? 'selected' : ''}>Link Direto</option>
+                        <option value="modal" ${isModal ? 'selected' : ''}>Caixa de Texto</option>
+                    </select>
+                    <input type="text" name="title[]" placeholder="Título do botão" class="flex-1 p-2 rounded bg-slate-800 border border-slate-600 text-sm">
+                    <button type="button" onclick="this.closest('div.p-3').remove()" class="px-2.5 text-slate-400 hover:text-red-400 text-sm" title="Remover botão">&times;</button>
+                </div>
+                <input type="text" name="url[]" placeholder="${isModal ? 'Link opcional dentro da caixa (deixe vazio se não precisar)' : 'URL de destino (ex: https://...)'}" class="url-field w-full p-2 rounded bg-slate-800 border border-slate-600 text-sm">
+                <textarea name="content[]" rows="3" placeholder="Conteúdo exibido na caixa de diálogo..." class="${isModal ? '' : 'hidden'} w-full p-2 rounded bg-slate-800 border border-slate-600 text-sm"></textarea>
+            `;
+            div.querySelector('input[name="title[]"]').value = item.title || '';
+            div.querySelector('input[name="url[]"]').value = item.url || '';
+            div.querySelector('textarea[name="content[]"]').value = item.content || '';
+            return div;
+        }
+
+        function toggleFields(selectEl) {
+            const card = selectEl.closest('div.p-3');
+            const textarea = card.querySelector('textarea');
+            const urlInput = card.querySelector('.url-field');
+            if (selectEl.value === 'modal') {
+                textarea.classList.remove('hidden');
+                urlInput.placeholder = 'Link opcional dentro da caixa (deixe vazio se não precisar)';
+            } else {
+                textarea.classList.add('hidden');
+                urlInput.placeholder = 'URL de destino (ex: https://...)';
+            }
+        }
+
+        function addLinkField(item) {
+            const container = document.getElementById('links-container');
+            container.appendChild(createCardHTML(item));
+        }
+
+        async function loadProfile() {
+            const username = document.getElementById('username-input').value.trim().toLowerCase();
+            const statusMsg = document.getElementById('status-msg');
+            if (!username) return;
+
+            statusMsg.textContent = 'Buscando...';
+            try {
+                const res = await fetch(`/api/user/${encodeURIComponent(username)}`);
+                if (!res.ok) {
+                    statusMsg.textContent = 'Perfil novo (não encontrado)';
+                    statusMsg.className = 'text-xs text-slate-400';
+                    return;
+                }
+                const data = await res.json();
+                document.getElementById('avatar-input').value = data.avatar_url || '';
+                document.getElementById('bio-input').value = data.bio || '';
+                document.getElementById('theme-input').value = data.theme || 'dark';
+
+                const container = document.getElementById('links-container');
+                container.querySelectorAll('div.p-3').forEach(el => el.remove());
+
+                if (data.links && data.links.length > 0) {
+                    data.links.forEach(item => addLinkField(item));
+                } else {
+                    addLinkField();
+                }
+
+                statusMsg.textContent = 'Dados carregados!';
+                statusMsg.className = 'text-xs text-emerald-400';
+            } catch (err) {
+                statusMsg.textContent = 'Erro ao carregar';
+                statusMsg.className = 'text-xs text-red-400';
+            }
+        }
+
+        if (initialLinks.length > 0) {
+            initialLinks.forEach(item => addLinkField(item));
+        } else {
+            addLinkField();
+        }
+    </script>
+</body>
+</html>
